@@ -400,3 +400,27 @@ h3 {
   color: #46564b;
   font-size: 0.875rem;
 }
+/* Sezione Notizie da Torino (Home) */
+.news-box {
+  max-width: 54rem;
+}
+
+.news-box .news-list {
+  margin: 0 0 1.25rem;
+  padding-left: 1.25rem;
+}
+
+.news-box .news-list li {
+  margin-bottom: 0.75rem;
+}
+
+.news-box .news-list li:last-child {
+  margin-bottom: 0;
+}
+
+.news-date {
+  display: block;
+  color: #46564b;
+  font-size: 0.875rem;
+  font-weight: bold;
+}

@@ -1,15 +1,16 @@
 # Scheda dati — Segnale, festival di design
 
-Festival immaginario a Torino, 12–13 giugno 2026, realizzato per un'esercitazione universitaria. I dati stanno in due file JSON nella cartella `dati/`: `eventi.json` e `sedi.json`.
+Festival immaginario a Torino, 12–13 giugno 2026, realizzato per un'esercitazione universitaria. I dati non risiedono più in file JSON locali nella cartella `dati/`, ma in un foglio Google Fogli («Segnale - dati») pubblicato sul web in formato CSV su tre schede: `eventi`, `sedi` e `notizie`.
 
 ## 1. Entità
 
-- **Evento**: un appuntamento del programma (incontro, laboratorio o mostra). Definito in `eventi.json`.
-- **Sede**: un luogo che ospita gli eventi. Definita in `sedi.json`.
+- **Evento**: un appuntamento del programma (incontro, laboratorio o mostra). Definito nella scheda `eventi` (`gid=1818538392`).
+- **Sede**: un luogo che ospita gli eventi. Definita nella scheda `sedi` (`gid=503601132`).
+- **Notizia**: una notizia recente su Torino e il Piemonte acquisita dal feed RSS di ANSA Piemonte tramite `IMPORTFEED`. Definita nella scheda `notizie` (`gid=15020806`).
 
 ## 2. Campi
 
-### Evento (`eventi.json`)
+### Evento (scheda `eventi`)
 
 | Campo | Tipo | Esempio |
 |---|---|---|
@@ -23,7 +24,7 @@ Festival immaginario a Torino, 12–13 giugno 2026, realizzato per un'esercitazi
 | `immagine_alt` | testo, descrizione dell'immagine | `"Lettere geometriche disposte su una griglia"` |
 | `sede_id` | numero intero, riferimento a `Sede.id` | `1` |
 
-### Sede (`sedi.json`)
+### Sede (scheda `sedi`)
 
 | Campo | Tipo | Esempio |
 |---|---|---|
@@ -31,16 +32,24 @@ Festival immaginario a Torino, 12–13 giugno 2026, realizzato per un'esercitazi
 | `nome` | testo, nel formato «nome del luogo — nome della sede» | `"Officina Nord — Sede centrale"` |
 | `indirizzo` | testo | `"Corso Duca degli Abruzzi 24, Torino"` |
 
-Nome e indirizzo della sede si scrivono **solo** in `sedi.json`: gli eventi non li ripetono, li richiamano con `sede_id`.
+Nome e indirizzo della sede si scrivono **solo** nella scheda `sedi`: gli eventi non li ripetono, li richiamano con `sede_id`.
+
+### Notizia (scheda `notizie`)
+
+| Campo | Tipo | Esempio |
+|---|---|---|
+| `titolo` | testo | `"Torino, mostra dedicata al design contemporaneo"` |
+| `link` | URL dell'articolo originale | `"https://www.ansa.it/piemonte/..."` |
+| `data` | data/ora di pubblicazione dal feed RSS | `"2026-12-01 15:30:00"` |
 
 ## 3. Chiave primaria
 
-Per entrambe le entità la chiave primaria è `id`, un numero intero che:
+Per le entità **Evento** e **Sede** la chiave primaria è `id`, un numero intero che:
 
 - è **univoco** all'interno dell'entità (non esistono due eventi, né due sedi, con lo stesso `id`);
 - è **stabile**: una volta assegnato non cambia e non viene riutilizzato, anche se il titolo, il nome o l'indirizzo vengono modificati.
 
-Gli `id` non devono essere consecutivi.
+Gli `id` non devono essere consecutivi. La scheda `notizie` non ha una chiave primaria propria: è popolata automaticamente dalle prime 5 voci del feed RSS.
 
 ## 4. Relazione
 
@@ -57,22 +66,25 @@ Una sede può ospitare più eventi; ogni evento si svolge in una sola sede (rela
 
 - 6 eventi (`id` 1, 2, 3, 4, 5, 6)
 - 3 sedi (`id` 1, 2, 3)
+- Massimo 5 notizie nella scheda `notizie`
 
 ## 6. Chi aggiorna i dati e come
 
-I dati sono aggiornati da chi cura il progetto (l'autore del sito), modificando i file JSON nella repository `festival-segnale` e pubblicando le modifiche con GitHub Pages dal ramo `main`.
+I dati sono aggiornati da chi cura il progetto direttamente dal foglio Google Fogli pubblicato sul web, **senza dover modificare i file nella repository né fare commit o push su GitHub**:
 
-1. Si modifica il file in `dati/` (`eventi.json` per gli eventi, `sedi.json` per le sedi) e si controlla che sia JSON valido.
-2. Se si aggiunge un evento, si usa un `id` nuovo e un `sede_id` che esiste in `sedi.json`.
-3. Se la modifica riguarda gli eventi, la pagina Programma si aggiorna da sola (legge i JSON). La pagina Info e luoghi invece è scritta a mano: le modifiche a sedi ed eventi vanno riportate anche lì (vedi punto 7).
-4. Si fa il commit e il push su `main`: GitHub Pages ripubblica il sito.
+1. Si apre il documento Google Fogli («Segnale - dati») e si modificano le righe nella scheda **`eventi`** o nella scheda **`sedi`**.
+2. Se si aggiunge un evento, si assegna un `id` nuovo e un `sede_id` presente nella scheda `sedi`.
+3. Poiché le tre schede sono già pubblicate sul web come CSV (`pub?...&output=csv`), le modifiche diventano disponibili alle pagine del sito automaticamente (entro i tempi di aggiornamento della cache di Google Fogli), senza toccare il codice su GitHub.
+4. La scheda **`notizie`** si aggiorna in automatico: la cella `A2` contiene `=CHOOSECOLS(IMPORTFEED("https://www.ansa.it/piemonte/notizie/piemonte_rss.xml?v=...";"items";FALSO;5);1;2;3)` e uno script Google Apps Script (`aggiornaNotizie`) modifica ogni ora il parametro `?v=` tramite un attivatore orario per forzare la rilettura del feed RSS.
+5. La pagina **Info e luoghi** (`info.html`) resta invece scritta staticamente nell'HTML: eventuali cambi strutturali alle sedi vanno riportati anche lì (vedi punto 7).
 
 ## 7. Che cosa mostra la pagina
 
-- **Programma** (`programma.html`): carica `eventi.json` e `sedi.json` con `fetch` e costruisce le schede. Per ogni evento mostra immagine, giorno, orario e categoria, titolo, descrizione e nome della sede preso da `sedi.json` tramite `sede_id`. Gli eventi sono ordinati per data e orario. Se un `sede_id` non corrisponde a nessuna sede, l'evento compare comunque con «Sede da definire». Durante il caricamento, quando non ci sono eventi e quando un file non si legge, la pagina mostra un messaggio.
-- **Info e luoghi** (`info.html`): per ora è scritta direttamente nell'HTML. Mostra la fotografia di ogni sede, nome e indirizzo con il link alle indicazioni, la mappa e l'elenco degli eventi che la sede ospita, con giorno e orario.
+- **Home** (`index.html`): oltre alla presentazione del festival e dei luoghi, contiene la sezione **Notizie da Torino**, che legge il CSV della scheda `notizie` tramite Papa Parse (da CDN) e mostra fino a 5 notizie con data formattata in italiano, titolo collegato all'articolo originale e attribuzione ad ANSA Piemonte. Se il CSV non è raggiungibile, mostra un messaggio di errore senza bloccare il resto della pagina.
+- **Programma** (`programma.html`): legge in parallelo i CSV delle schede `eventi` e `sedi` tramite Papa Parse (da CDN) e costruisce le schede. Per ogni evento mostra immagine, giorno, orario e categoria, titolo, descrizione e nome della sede preso dalla scheda `sedi` tramite `sede_id`. Gli eventi sono ordinati per data e orario. Se un `sede_id` non corrisponde a nessuna sede, l'evento compare comunque con «Sede da definire». Durante il caricamento, quando non ci sono eventi e quando un CSV non si legge, la pagina mostra un messaggio.
+- **Info e luoghi** (`info.html`): mostra il meteo attuale di Torino tramite API Open-Meteo, il carosello fotografico delle sedi (Swiper), le schede delle sedi con gli eventi ospitati, la mappa uMap e gli indirizzi con link alle indicazioni.
 
-Il `fetch` funziona solo se la pagina è servita da un server (GitHub Pages, oppure l'estensione Live Server in VS Code), non aprendo il file direttamente dal disco.
+Il caricamento dei CSV tramite Papa Parse funziona correttamente quando le pagine sono servite da un server web (GitHub Pages oppure Live Server in VS Code).
 
 ## Schema Evento–Sede
 
@@ -97,6 +109,3 @@ erDiagram
         string immagine_alt
         int sede_id FK
     }
-```
-
-Lettura: una **Sede** ospita zero o più **Eventi**; ogni **Evento** appartiene a una sola **Sede** (`Evento.sede_id` → `Sede.id`).

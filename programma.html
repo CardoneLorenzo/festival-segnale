@@ -37,8 +37,12 @@
 
   <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
   <script>
     (function () {
+      var URL_EVENTI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRciMHuzjJMf4r_PxKBV9fyP6fO2K1PZGvtYjy40y5PD0IGDimn_48rLA3pwDxMV_4Z63dMeAYje65n/pub?gid=1818538392&single=true&output=csv";
+      var URL_SEDI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRciMHuzjJMf4r_PxKBV9fyP6fO2K1PZGvtYjy40y5PD0IGDimn_48rLA3pwDxMV_4Z63dMeAYje65n/pub?gid=503601132&single=true&output=csv";
+
       var elenco = document.getElementById("elenco-eventi");
       var stato = document.getElementById("stato-eventi");
 
@@ -56,27 +60,32 @@
 
       // "2026-06-12" -> "Venerdì 12 giugno"
       function formattaData(iso) {
-        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((iso || "").trim());
         if (!m) { return iso || ""; }
         var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
         var testo = GIORNI[d.getDay()] + " " + d.getDate() + " " + MESI[d.getMonth()];
         return testo.charAt(0).toUpperCase() + testo.slice(1);
       }
 
-      // Legge un file JSON; se qualcosa va storto, l'errore contiene il percorso del file.
-      function leggiJson(percorso) {
-        return fetch(percorso)
-          .then(function (risposta) {
-            if (!risposta.ok) { throw new Error("stato " + risposta.status); }
-            return risposta.json();
-          })
-          .then(function (dati) {
-            if (!Array.isArray(dati)) { throw new Error("formato non valido"); }
-            return dati;
-          })
-          .catch(function () {
-            throw new Error(percorso);
+      // Legge un file CSV remoto con Papa Parse; se qualcosa va storto, l'errore contiene l'URL.
+      function leggiCsv(percorso) {
+        return new Promise(function (resolve, reject) {
+          Papa.parse(percorso, {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            complete: function (risultato) {
+              if (!risultato || !Array.isArray(risultato.data)) {
+                reject(new Error(percorso));
+                return;
+              }
+              resolve(risultato.data);
+            },
+            error: function () {
+              reject(new Error(percorso));
+            }
           });
+        });
       }
 
       function creaElemento(tag, classe, testo) {
@@ -103,8 +112,8 @@
         corpo.appendChild(creaElemento("h3", "", evento.titolo || ""));
         corpo.appendChild(creaElemento("p", "", evento.descrizione || ""));
 
-        // Il nome della sede arriva da sedi.json; se sede_id non esiste, testo di riserva.
-        var sede = sedi[String(evento.sede_id)];
+        // Il nome della sede arriva dal CSV delle sedi; se sede_id non esiste, testo di riserva.
+        var sede = sedi[String(evento.sede_id || "").trim()];
         var luogo = creaElemento("p", "event-place");
         luogo.appendChild(creaElemento("strong", "", "Sede:"));
         luogo.appendChild(document.createTextNode(" " + (sede ? sede.nome : "Sede da definire")));
@@ -116,7 +125,11 @@
 
       function mostraEventi(eventi, listaSedi) {
         var sedi = Object.create(null);
-        listaSedi.forEach(function (s) { sedi[String(s.id)] = s; });
+        listaSedi.forEach(function (s) {
+          if (s && s.id !== undefined) {
+            sedi[String(s.id).trim()] = s;
+          }
+        });
 
         if (eventi.length === 0) {
           mostraMessaggio("Al momento non ci sono eventi in programma.", false);
@@ -140,7 +153,7 @@
 
       mostraMessaggio("Caricamento del programma in corso…", false);
 
-      Promise.all([leggiJson("dati/eventi.json"), leggiJson("dati/sedi.json")])
+      Promise.all([leggiCsv(URL_EVENTI), leggiCsv(URL_SEDI)])
         .then(function (risultati) {
           mostraEventi(risultati[0], risultati[1]);
         })
