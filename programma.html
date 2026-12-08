@@ -37,11 +37,13 @@
 
   <footer class="site-footer"><div class="container"><p>Segnale · Progetto didattico · Festival immaginario</p></div></footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
   <script>
     (function () {
-      var URL_EVENTI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRciMHuzjJMf4r_PxKBV9fyP6fO2K1PZGvtYjy40y5PD0IGDimn_48rLA3pwDxMV_4Z63dMeAYje65n/pub?gid=1818538392&single=true&output=csv";
-      var URL_SEDI = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRciMHuzjJMf4r_PxKBV9fyP6fO2K1PZGvtYjy40y5PD0IGDimn_48rLA3pwDxMV_4Z63dMeAYje65n/pub?gid=503601132&single=true&output=csv";
+      var SUPABASE_URL = "https://iwkygxdcfaoeomtgkhii.supabase.co";
+      var SUPABASE_KEY = "sb_publishable_qsCVPDw18syQ54oDhVeqWg_ajPiN-vV";
+
+      var client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
       var elenco = document.getElementById("elenco-eventi");
       var stato = document.getElementById("stato-eventi");
@@ -67,25 +69,17 @@
         return testo.charAt(0).toUpperCase() + testo.slice(1);
       }
 
-      // Legge un file CSV remoto con Papa Parse; se qualcosa va storto, l'errore contiene l'URL.
-      function leggiCsv(percorso) {
-        return new Promise(function (resolve, reject) {
-          Papa.parse(percorso, {
-            download: true,
-            header: true,
-            skipEmptyLines: true,
-            complete: function (risultato) {
-              if (!risultato || !Array.isArray(risultato.data)) {
-                reject(new Error(percorso));
-                return;
-              }
-              resolve(risultato.data);
-            },
-            error: function () {
-              reject(new Error(percorso));
+      // Legge tutti i record da una tabella Supabase; se qualcosa va storto, rifiuta con il nome della tabella.
+      function leggiTabella(tabella) {
+        return client
+          .from(tabella)
+          .select("*")
+          .then(function (risposta) {
+            if (risposta.error || !Array.isArray(risposta.data)) {
+              throw new Error(tabella);
             }
+            return risposta.data;
           });
-        });
       }
 
       function creaElemento(tag, classe, testo) {
@@ -112,8 +106,8 @@
         corpo.appendChild(creaElemento("h3", "", evento.titolo || ""));
         corpo.appendChild(creaElemento("p", "", evento.descrizione || ""));
 
-        // Il nome della sede arriva dal CSV delle sedi; se sede_id non esiste, testo di riserva.
-        var sede = sedi[String(evento.sede_id || "").trim()];
+        // Da Supabase id e sede_id arrivano come numeri; se sede_id non esiste, testo di riserva.
+        var sede = evento.sede_id != null ? sedi[evento.sede_id] : null;
         var luogo = creaElemento("p", "event-place");
         luogo.appendChild(creaElemento("strong", "", "Sede:"));
         luogo.appendChild(document.createTextNode(" " + (sede ? sede.nome : "Sede da definire")));
@@ -126,8 +120,8 @@
       function mostraEventi(eventi, listaSedi) {
         var sedi = Object.create(null);
         listaSedi.forEach(function (s) {
-          if (s && s.id !== undefined) {
-            sedi[String(s.id).trim()] = s;
+          if (s && s.id != null) {
+            sedi[s.id] = s;
           }
         });
 
@@ -153,12 +147,12 @@
 
       mostraMessaggio("Caricamento del programma in corso…", false);
 
-      Promise.all([leggiCsv(URL_EVENTI), leggiCsv(URL_SEDI)])
+      Promise.all([leggiTabella("eventi"), leggiTabella("sedi")])
         .then(function (risultati) {
           mostraEventi(risultati[0], risultati[1]);
         })
         .catch(function (errore) {
-          mostraMessaggio("Non riesco a leggere il file " + errore.message +
+          mostraMessaggio("Non riesco a leggere la tabella " + errore.message +
             ". Riprova più tardi o ricarica la pagina.", true);
         });
     })();
